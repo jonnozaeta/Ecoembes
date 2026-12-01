@@ -39,14 +39,10 @@ public class SessionStateManager {
         }
     }
 
-    // Token -> SessionInfo
     private final Map<String, SessionInfo> activeSessions = new ConcurrentHashMap<>();
     private static final long SESSION_DURATION_HOURS = 24;
 
-    /**
-     * Crea y almacena un token de sesión activo para un usuario concreto.
-     */
-    public SessionInfo createSession(String email) {
+        public SessionInfo createSession(String email) {
         String token = UUID.randomUUID().toString();
         LocalDateTime expiresAt = LocalDateTime.now().plusHours(SESSION_DURATION_HOURS);
         SessionInfo sessionInfo = new SessionInfo(token, email, expiresAt);
@@ -54,10 +50,7 @@ public class SessionStateManager {
         return sessionInfo;
     }
 
-    /**
-     * Comprueba si un token existe y no ha caducado.
-     */
-    public boolean isValidToken(String token) {
+        public boolean isValidToken(String token) {
         if (token == null || token.isBlank()) {
             return false;
         }
@@ -72,20 +65,14 @@ public class SessionStateManager {
         return true;
     }
 
-    /**
-     * Obtiene el correo asociado a un token válido.
-     */
-    public Optional<String> getEmailFromToken(String token) {
+        public Optional<String> getEmailFromToken(String token) {
         if (!isValidToken(token)) {
             return Optional.empty();
         }
         return Optional.ofNullable(activeSessions.get(token).getEmail());
     }
 
-    /**
-     * Invalida una sesión (cerrar sesión).
-     */
-    public boolean invalidateSession(String token) {
+        public boolean invalidateSession(String token) {
         if (token == null) {
             return false;
         }

@@ -18,7 +18,7 @@ public class Allocation {
     @Enumerated(EnumType.STRING)
     private ContainerType wasteType;
     private LocalDateTime allocationDate;
-    private String status; // "CONFIRMED", "PENDING", "REJECTED"
+    private String status;
 
     public Allocation() {
     }

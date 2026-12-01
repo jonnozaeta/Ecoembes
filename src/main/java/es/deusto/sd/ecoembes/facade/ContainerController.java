@@ -1,6 +1,7 @@
 package es.deusto.sd.ecoembes.facade;
 
 import es.deusto.sd.ecoembes.dto.*;
+import es.deusto.sd.ecoembes.gateway.GatewayException;
 import es.deusto.sd.ecoembes.service.AuthService;
 import es.deusto.sd.ecoembes.service.ContainerService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -48,50 +49,9 @@ public class ContainerController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
-        if (containerService.exists(createDTO.getContainerId())) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).build();
-        }
-
         Optional<ContainerDTO> created = containerService.createContainer(createDTO);
         return created.map(dto -> ResponseEntity.status(HttpStatus.CREATED).body(dto))
-                .orElseGet(() -> ResponseEntity.status(HttpStatus.BAD_REQUEST).build());
-    }
-
-    @GetMapping("/{containerId}/exists")
-    @Operation(summary = "containerExists", description = "Comprueba si un contenedor existe (usado por servicios externos)")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "true si el contenedor existe, false en caso contrario"),
-            @ApiResponse(responseCode = "401", description = "Token no válido")
-    })
-    public ResponseEntity<Boolean> containerExists(
-            @Parameter(description = "ID del contenedor a comprobar", required = true)
-            @PathVariable("containerId") String containerId,
-            @Parameter(description = "Token de autenticación", required = true)
-            @RequestParam("token") String token) {
-        if (!authService.validateToken(token)) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
-        return ResponseEntity.ok(containerService.exists(containerId));
-    }
-
-    @GetMapping("/{containerId}")
-    @Operation(summary = "getContainerStatus", description = "Obtiene el estado actual de un contenedor")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Estado del contenedor"),
-            @ApiResponse(responseCode = "401", description = "Token no válido"),
-            @ApiResponse(responseCode = "404", description = "Contenedor no encontrado")
-    })
-    public ResponseEntity<ContainerDTO> getContainerStatus(
-            @Parameter(description = "ID del contenedor", required = true)
-            @PathVariable("containerId") String containerId,
-            @Parameter(description = "Token de autenticación", required = true)
-            @RequestParam("token") String token) {
-        if (!authService.validateToken(token)) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
-        Optional<ContainerDTO> status = containerService.getContainerById(containerId);
-        return status.map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).build());
+                .orElseGet(() -> ResponseEntity.status(HttpStatus.CONFLICT).build());
     }
 
     @PostMapping("/sensor")
@@ -99,16 +59,17 @@ public class ContainerController {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Lectura del sensor registrada correctamente"),
             @ApiResponse(responseCode = "400", description = "Lectura no válida"),
-            @ApiResponse(responseCode = "404", description = "Contenedor no encontrado")
+            @ApiResponse(responseCode = "404", description = "Contenedor no encontrado"),
+            @ApiResponse(responseCode = "502", description = "Servicio externo ContSocket no disponible")
     })
     public ResponseEntity<ContainerStatusDTO> sensorUpdate(@Valid @RequestBody SensorUpdateDTO sensorDTO) {
-        if (!containerService.exists(sensorDTO.getContainerId())) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        try {
+            Optional<ContainerStatusDTO> status = containerService.processSensorUpdate(sensorDTO);
+            return status.map(ResponseEntity::ok)
+                    .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).build());
+        } catch (GatewayException e) {
+            return ResponseEntity.status(mapStatus(e)).build();
         }
-
-        Optional<ContainerStatusDTO> status = containerService.processSensorUpdate(sensorDTO);
-        return status.map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.status(HttpStatus.BAD_REQUEST).build());
     }
 
     @GetMapping("/{containerId}/usage")
@@ -117,7 +78,8 @@ public class ContainerController {
             @ApiResponse(responseCode = "200", description = "Histórico devuelto correctamente"),
             @ApiResponse(responseCode = "400", description = "Rango de fechas erróneo"),
             @ApiResponse(responseCode = "401", description = "Token no válido"),
-            @ApiResponse(responseCode = "404", description = "Contenedor no encontrado")
+            @ApiResponse(responseCode = "404", description = "Contenedor no encontrado"),
+            @ApiResponse(responseCode = "502", description = "Servicio externo ContSocket no disponible")
     })
     public ResponseEntity<List<ContainerStatusDTO>> getContainerUsage(
             @Parameter(description = "ID del contenedor", required = true)
@@ -139,9 +101,13 @@ public class ContainerController {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
         }
 
-        Optional<List<ContainerStatusDTO>> usage = containerService.getUsageHistory(containerId, startDate, endDate);
-        return usage.map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).build());
+        try {
+            Optional<List<ContainerStatusDTO>> usage = containerService.getUsageHistory(containerId, startDate, endDate);
+            return usage.map(ResponseEntity::ok)
+                    .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).build());
+        } catch (GatewayException e) {
+            return ResponseEntity.status(mapStatus(e)).build();
+        }
     }
 
     @GetMapping
@@ -170,5 +136,9 @@ public class ContainerController {
 
         List<ContainerZoneStatusDTO> list = containerService.getZoneStatus(postalCode, date);
         return ResponseEntity.ok(list);
+    }
+
+    private HttpStatus mapStatus(GatewayException e) {
+        return e.getStatus() == 400 ? HttpStatus.BAD_REQUEST : HttpStatus.BAD_GATEWAY;
     }
 }

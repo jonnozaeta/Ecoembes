@@ -3,6 +3,7 @@ package es.deusto.sd.ecoembes.facade;
 import es.deusto.sd.ecoembes.dto.AllocationDTO;
 import es.deusto.sd.ecoembes.dto.AllocationResultDTO;
 import es.deusto.sd.ecoembes.dto.PlantCapacityDTO;
+import es.deusto.sd.ecoembes.gateway.GatewayException;
 import es.deusto.sd.ecoembes.service.AuthService;
 import es.deusto.sd.ecoembes.service.PlantService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -37,7 +38,8 @@ public class PlantController {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Capacidades obtenidas correctamente"),
             @ApiResponse(responseCode = "400", description = "Parámetros incorrectos"),
-            @ApiResponse(responseCode = "401", description = "Token no válido o no autorizado")
+            @ApiResponse(responseCode = "401", description = "Token no válido o no autorizado"),
+            @ApiResponse(responseCode = "502", description = "Servicio externo PlasSB no disponible")
     })
     public ResponseEntity<List<PlantCapacityDTO>> getPlantsCapacity(
             @Parameter(description = "Token de autenticación", required = true)
@@ -50,8 +52,11 @@ public class PlantController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
-        List<PlantCapacityDTO> capacities = plantService.getPlantsCapacity(date, token);
-        return ResponseEntity.ok(capacities);
+        try {
+            return ResponseEntity.ok(plantService.getPlantsCapacity(date));
+        } catch (GatewayException e) {
+            return ResponseEntity.status(mapStatus(e)).build();
+        }
     }
 
     @PostMapping("/{plantId}/allocations")
@@ -61,7 +66,8 @@ public class PlantController {
             @ApiResponse(responseCode = "400", description = "Datos de asignación inválidos"),
             @ApiResponse(responseCode = "401", description = "Token no válido o no autorizado"),
             @ApiResponse(responseCode = "404", description = "Planta o contenedor de origen no encontrado"),
-            @ApiResponse(responseCode = "409", description = "Capacidad excedida en la planta para la fecha solicitada")
+            @ApiResponse(responseCode = "409", description = "Capacidad excedida en la planta para la fecha solicitada"),
+            @ApiResponse(responseCode = "502", description = "Servicio externo PlasSB no disponible")
     })
     public ResponseEntity<AllocationResultDTO> allocate(
             @Parameter(description = "ID de la planta receptora", required = true)
@@ -74,18 +80,27 @@ public class PlantController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
-        PlantService.AllocationResponse response = plantService.allocateWaste(plantId, allocationDTO, token);
-
-        switch (response.getStatus()) {
-            case SUCCESS:
+        try {
+            PlantService.AllocationResponse response = plantService.allocateWaste(plantId, allocationDTO);
+            if (response.getStatus() == PlantService.AllocationStatus.SUCCESS) {
                 return ResponseEntity.status(HttpStatus.CREATED).body(response.getResult());
-            case PLANT_NOT_FOUND:
-            case CONTAINER_NOT_FOUND:
-                return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-            case CAPACITY_EXCEEDED:
-                return ResponseEntity.status(HttpStatus.CONFLICT).build();
+            }
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        } catch (GatewayException e) {
+            return ResponseEntity.status(mapStatus(e)).build();
+        }
+    }
+
+    private HttpStatus mapStatus(GatewayException e) {
+        switch (e.getStatus()) {
+            case 400:
+                return HttpStatus.BAD_REQUEST;
+            case 404:
+                return HttpStatus.NOT_FOUND;
+            case 409:
+                return HttpStatus.CONFLICT;
             default:
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+                return HttpStatus.BAD_GATEWAY;
         }
     }
 }
