@@ -5,6 +5,7 @@ import es.deusto.sd.ecoembes.entity.Plant;
 import es.deusto.sd.ecoembes.dto.AllocationDTO;
 import es.deusto.sd.ecoembes.dto.AllocationResultDTO;
 import es.deusto.sd.ecoembes.dto.PlantCapacityDTO;
+import es.deusto.sd.ecoembes.gateway.PlantServiceGateway;
 import es.deusto.sd.ecoembes.repository.AllocationRepository;
 import es.deusto.sd.ecoembes.repository.PlantRepository;
 import jakarta.annotation.PostConstruct;
@@ -13,7 +14,6 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 @Service
@@ -22,16 +22,16 @@ public class PlantService {
     private final PlantRepository plantRepository;
     private final AllocationRepository allocationRepository;
     private final ContainerService containerService;
-
-    // Capacidad diaria ya utilizada por planta (plantId -> kg)
-    private final Map<String, Double> usedCapacityKg = new ConcurrentHashMap<>();
+    private final PlantServiceGateway plantServiceGateway;
 
     public PlantService(PlantRepository plantRepository,
                         AllocationRepository allocationRepository,
-                        ContainerService containerService) {
+                        ContainerService containerService,
+                        PlantServiceGateway plantServiceGateway) {
         this.plantRepository = plantRepository;
         this.allocationRepository = allocationRepository;
         this.containerService = containerService;
+        this.plantServiceGateway = plantServiceGateway;
     }
 
     @PostConstruct
@@ -42,26 +42,28 @@ public class PlantService {
             Plant p3 = new Plant("PLANT-03", "Planta Gipuzkoa Berria", "Donostia", 45000.0);
 
             plantRepository.saveAll(List.of(p1, p2, p3));
-
-            usedCapacityKg.put("PLANT-01", 32000.0);
-            usedCapacityKg.put("PLANT-02", 15000.0);
         }
     }
 
-    private synchronized boolean reserveCapacity(String plantId, double weightKg, double maxCapacityKg) {
-        double current = usedCapacityKg.getOrDefault(plantId, 0.0);
-        if (current + weightKg > maxCapacityKg) {
-            return false;
-        }
-        usedCapacityKg.put(plantId, current + weightKg);
-        return true;
+    private double getUsedCapacityForDate(String plantId, LocalDate date) {
+        return allocationRepository.findByPlantId(plantId).stream()
+                .filter(a -> a.getAllocationDate() != null && a.getAllocationDate().toLocalDate().equals(date))
+                .mapToDouble(Allocation::getWasteAmountKg)
+                .sum();
     }
 
-    public List<PlantCapacityDTO> getPlantsCapacity(LocalDate date) {
+    public List<PlantCapacityDTO> getPlantsCapacity(LocalDate date, String token) {
         LocalDate queryDate = date != null ? date : LocalDate.now();
 
+        if (token != null && !token.isBlank()) {
+            List<PlantCapacityDTO> remoteCapacities = plantServiceGateway.getPlantsCapacity(token, queryDate);
+            if (!remoteCapacities.isEmpty()) {
+                return remoteCapacities;
+            }
+        }
+
         return plantRepository.findAll().stream().map(p -> {
-            double used = usedCapacityKg.getOrDefault(p.getId(), 0.0);
+            double used = getUsedCapacityForDate(p.getId(), queryDate);
             double available = Math.max(0.0, p.getMaxDailyCapacityKg() - used);
             return new PlantCapacityDTO(p.getId(), p.getName(), p.getMaxDailyCapacityKg(), used, available, queryDate);
         }).collect(Collectors.toList());
@@ -92,7 +94,7 @@ public class PlantService {
         }
     }
 
-    public AllocationResponse allocateWaste(String plantId, AllocationDTO dto) {
+    public synchronized AllocationResponse allocateWaste(String plantId, AllocationDTO dto, String token) {
         Optional<Plant> plantOpt = plantRepository.findById(plantId);
         if (plantOpt.isEmpty()) {
             return new AllocationResponse(AllocationStatus.PLANT_NOT_FOUND, null);
@@ -107,9 +109,13 @@ public class PlantService {
 
         LocalDate allocationDate = dto.getAllocationDate() != null ? dto.getAllocationDate() : LocalDate.now();
 
-        boolean reserved = reserveCapacity(plantId, dto.getWasteAmount(), plant.getMaxDailyCapacityKg());
-        if (!reserved) {
+        double currentUsed = getUsedCapacityForDate(plantId, allocationDate);
+        if (currentUsed + dto.getWasteAmount() > plant.getMaxDailyCapacityKg()) {
             return new AllocationResponse(AllocationStatus.CAPACITY_EXCEEDED, null);
+        }
+
+        if (token != null && !token.isBlank()) {
+            plantServiceGateway.allocateWaste(plantId, dto, token);
         }
 
         String allocationId = "ALLOC-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();

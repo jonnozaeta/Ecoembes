@@ -57,6 +57,43 @@ public class ContainerController {
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.BAD_REQUEST).build());
     }
 
+    @GetMapping("/{containerId}/exists")
+    @Operation(summary = "containerExists", description = "Comprueba si un contenedor existe (usado por servicios externos)")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "true si el contenedor existe, false en caso contrario"),
+            @ApiResponse(responseCode = "401", description = "Token no válido")
+    })
+    public ResponseEntity<Boolean> containerExists(
+            @Parameter(description = "ID del contenedor a comprobar", required = true)
+            @PathVariable("containerId") String containerId,
+            @Parameter(description = "Token de autenticación", required = true)
+            @RequestParam("token") String token) {
+        if (!authService.validateToken(token)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        return ResponseEntity.ok(containerService.exists(containerId));
+    }
+
+    @GetMapping("/{containerId}")
+    @Operation(summary = "getContainerStatus", description = "Obtiene el estado actual de un contenedor")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Estado del contenedor"),
+            @ApiResponse(responseCode = "401", description = "Token no válido"),
+            @ApiResponse(responseCode = "404", description = "Contenedor no encontrado")
+    })
+    public ResponseEntity<ContainerDTO> getContainerStatus(
+            @Parameter(description = "ID del contenedor", required = true)
+            @PathVariable("containerId") String containerId,
+            @Parameter(description = "Token de autenticación", required = true)
+            @RequestParam("token") String token) {
+        if (!authService.validateToken(token)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        Optional<ContainerDTO> status = containerService.getContainerById(containerId);
+        return status.map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).build());
+    }
+
     @PostMapping("/sensor")
     @Operation(summary = "sensorUpdate", description = "Recibe la telemetría periódica de llenado de un sensor")
     @ApiResponses(value = {

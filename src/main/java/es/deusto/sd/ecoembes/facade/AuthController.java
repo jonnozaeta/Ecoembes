@@ -38,6 +38,17 @@ public class AuthController {
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
     }
 
+    @GetMapping("/validate")
+    @Operation(summary = "validateToken", description = "Comprueba si un token de sesión es válido (usado por servicios externos)")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Resultado de la validación (true/false)")
+    })
+    public ResponseEntity<Boolean> validateToken(
+            @Parameter(description = "Token de autenticación", required = true)
+            @RequestParam("token") String token) {
+        return ResponseEntity.ok(authService.validateToken(token));
+    }
+
     @PostMapping("/logout")
     @Operation(summary = "logout", description = "Cierra la sesión invalidando el token activo")
     @ApiResponses(value = {

@@ -45,6 +45,10 @@ public class ContainerService {
         return containerRepository.existsById(containerId);
     }
 
+    public Optional<ContainerDTO> getContainerById(String containerId) {
+        return containerRepository.findById(containerId).map(this::toDTO);
+    }
+
     public Optional<ContainerDTO> createContainer(CreateContainerDTO dto) {
         if (containerRepository.existsById(dto.getContainerId())) {
             return Optional.empty(); // 409 Conflict

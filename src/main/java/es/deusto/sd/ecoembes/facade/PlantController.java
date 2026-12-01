@@ -50,7 +50,7 @@ public class PlantController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
-        List<PlantCapacityDTO> capacities = plantService.getPlantsCapacity(date);
+        List<PlantCapacityDTO> capacities = plantService.getPlantsCapacity(date, token);
         return ResponseEntity.ok(capacities);
     }
 
@@ -74,7 +74,7 @@ public class PlantController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
-        PlantService.AllocationResponse response = plantService.allocateWaste(plantId, allocationDTO);
+        PlantService.AllocationResponse response = plantService.allocateWaste(plantId, allocationDTO, token);
 
         switch (response.getStatus()) {
             case SUCCESS:
