@@ -1,6 +1,6 @@
 #FileLock
-#Fri Nov 27 12:39:39 CET 2026
-hostName=10.164.49.79
-id=1a21ccdcfb43d6cd6d764d4f37e41712c8b3d2437f4
+#Tue Dec 01 22:14:54 CET 2026
+hostName=BI24-60F18A7600.home
+id=1a23375dcbcae613886c21327dd29781aa66b995396
 method=file
-server=10.164.49.79\:30339
+server=192.168.1.48\:52009
