@@ -1,64 +1,52 @@
 package es.deusto.sd.ecoembes.gateway;
 
-import es.deusto.sd.ecoembes.dto.AllocationDTO;
-import es.deusto.sd.ecoembes.dto.AllocationResultDTO;
-import es.deusto.sd.ecoembes.dto.PlantCapacityDTO;
-import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.http.HttpMethod;
+import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
-import org.springframework.web.util.UriComponentsBuilder;
 
-import java.time.LocalDate;
-import java.util.List;
+import es.deusto.sd.ecoembes.dto.AllocationDTO;
+import es.deusto.sd.ecoembes.dto.AllocationResultDTO;
+import es.deusto.sd.ecoembes.dto.PlantCapacityDTO;
 
+@Component
 public class PlasSBServiceGateway implements PlantServiceGateway {
 
-    private final RestTemplate restTemplate;
-    private final String baseUrl;
+	private RestTemplate restTemplate = new RestTemplate();
 
-    public PlasSBServiceGateway(RestTemplate restTemplate, String baseUrl) {
-        this.restTemplate = restTemplate;
-        this.baseUrl = baseUrl;
-    }
+	@Value("${gateway.plant.plassb.url}")
+	private String baseUrl;
 
-    @Override
-    public List<PlantCapacityDTO> getPlantsCapacity(LocalDate date) {
-        UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(baseUrl).path("/api/plants/capacity");
-        if (date != null) {
-            builder.queryParam("date", date);
-        }
-        try {
-            List<PlantCapacityDTO> body = restTemplate.exchange(
-                    builder.build().toUri(),
-                    HttpMethod.GET,
-                    null,
-                    new ParameterizedTypeReference<List<PlantCapacityDTO>>() {}).getBody();
-            return body != null ? body : List.of();
-        } catch (HttpStatusCodeException e) {
-            throw new GatewayException(e.getStatusCode().value(), "PlasSB respondió " + e.getStatusCode().value(), e);
-        } catch (RestClientException e) {
-            throw new GatewayException(502, "PlasSB no disponible", e);
-        }
-    }
+	@Override
+	public List<PlantCapacityDTO> getPlantsCapacity(LocalDate date) {
+		String url = baseUrl + "/api/plants/capacity?date=" + date;
 
-    @Override
-    public AllocationResultDTO allocate(String plantId, AllocationDTO dto) {
-        String url = UriComponentsBuilder.fromUriString(baseUrl)
-                .path("/api/plants/{plantId}/allocations")
-                .buildAndExpand(plantId)
-                .toUriString();
-        try {
-            AllocationResultDTO body = restTemplate.postForObject(url, dto, AllocationResultDTO.class);
-            if (body == null) {
-                throw new GatewayException(502, "Respuesta vacía de PlasSB");
-            }
-            return body;
-        } catch (HttpStatusCodeException e) {
-            throw new GatewayException(e.getStatusCode().value(), "PlasSB respondió " + e.getStatusCode().value(), e);
-        } catch (RestClientException e) {
-            throw new GatewayException(502, "PlasSB no disponible", e);
-        }
-    }
+		try {
+			PlantCapacityDTO[] plants = restTemplate.getForObject(url, PlantCapacityDTO[].class);
+
+			return Arrays.asList(plants);
+		} catch (HttpStatusCodeException e) {
+			throw new GatewayException(e.getStatusCode().value(), "PlasSB error: " + e.getMessage());
+		} catch (RestClientException e) {
+			throw new GatewayException(502, "PlasSB is not available");
+		}
+	}
+
+	@Override
+	public AllocationResultDTO allocate(String plantId, AllocationDTO dto) {
+		String url = baseUrl + "/api/plants/" + plantId + "/allocations";
+
+		try {
+			return restTemplate.postForObject(url, dto, AllocationResultDTO.class);
+		} catch (HttpStatusCodeException e) {
+			throw new GatewayException(e.getStatusCode().value(), "PlasSB error: " + e.getMessage());
+		} catch (RestClientException e) {
+			throw new GatewayException(502, "PlasSB is not available");
+		}
+	}
 }

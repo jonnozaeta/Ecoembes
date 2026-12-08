@@ -1,5 +1,10 @@
 package es.deusto.sd.ecoembes.service;
 
+import java.time.LocalDate;
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+
 import es.deusto.sd.ecoembes.dao.AllocationDAO;
 import es.deusto.sd.ecoembes.dto.AllocationDTO;
 import es.deusto.sd.ecoembes.dto.AllocationResultDTO;
@@ -7,72 +12,33 @@ import es.deusto.sd.ecoembes.dto.PlantCapacityDTO;
 import es.deusto.sd.ecoembes.entity.Allocation;
 import es.deusto.sd.ecoembes.gateway.PlantServiceGateway;
 import es.deusto.sd.ecoembes.gateway.ServiceGatewayFactory;
-import org.springframework.stereotype.Service;
-
-import java.time.LocalDate;
-import java.util.List;
 
 @Service
 public class PlantService {
 
-    public enum AllocationStatus {
-        SUCCESS,
-        CONTAINER_NOT_FOUND
-    }
+	private final AllocationDAO allocationDAO;
+	private final PlantServiceGateway plantGateway;
 
-    public static class AllocationResponse {
-        private final AllocationStatus status;
-        private final AllocationResultDTO result;
+	public PlantService(AllocationDAO allocationDAO, ServiceGatewayFactory gatewayFactory) {
+		this.allocationDAO = allocationDAO;
+		this.plantGateway = gatewayFactory.createPlantGateway();
+	}
 
-        public AllocationResponse(AllocationStatus status, AllocationResultDTO result) {
-            this.status = status;
-            this.result = result;
-        }
+	public List<PlantCapacityDTO> getPlantsCapacity(LocalDate date) {
+		return plantGateway.getPlantsCapacity(date);
+	}
 
-        public AllocationStatus getStatus() {
-            return status;
-        }
+	public AllocationResultDTO allocate(String plantId, AllocationDTO dto) {
+		if (dto.getAllocationDate() == null) {
+			dto.setAllocationDate(LocalDate.now());
+		}
 
-        public AllocationResultDTO getResult() {
-            return result;
-        }
-    }
+		AllocationResultDTO result = plantGateway.allocate(plantId, dto);
 
-    private final AllocationDAO allocationDAO;
-    private final ContainerService containerService;
-    private final PlantServiceGateway plantGateway;
+		Allocation allocation = new Allocation(result.getAllocationId(), plantId, dto.getContainerId(), dto.getWasteAmount(),
+				dto.getWasteType(), dto.getAllocationDate().atStartOfDay(), result.getStatus());
+		allocationDAO.save(allocation);
 
-    public PlantService(AllocationDAO allocationDAO,
-                        ContainerService containerService,
-                        ServiceGatewayFactory gatewayFactory) {
-        this.allocationDAO = allocationDAO;
-        this.containerService = containerService;
-        this.plantGateway = gatewayFactory.createPlantGateway();
-    }
-
-    public List<PlantCapacityDTO> getPlantsCapacity(LocalDate date) {
-        return plantGateway.getPlantsCapacity(date != null ? date : LocalDate.now());
-    }
-
-    public AllocationResponse allocateWaste(String plantId, AllocationDTO dto) {
-        if (dto.getContainerId() != null && !dto.getContainerId().isBlank()
-                && !containerService.exists(dto.getContainerId())) {
-            return new AllocationResponse(AllocationStatus.CONTAINER_NOT_FOUND, null);
-        }
-
-        AllocationResultDTO result = plantGateway.allocate(plantId, dto);
-
-        LocalDate allocationDate = dto.getAllocationDate() != null ? dto.getAllocationDate() : LocalDate.now();
-        Allocation allocation = new Allocation(
-                result.getAllocationId(),
-                plantId,
-                dto.getContainerId(),
-                dto.getWasteAmount(),
-                dto.getWasteType(),
-                allocationDate.atStartOfDay(),
-                result.getStatus());
-        allocationDAO.save(allocation);
-
-        return new AllocationResponse(AllocationStatus.SUCCESS, result);
-    }
+		return result;
+	}
 }

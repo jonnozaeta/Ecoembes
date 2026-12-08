@@ -1,143 +1,111 @@
 package es.deusto.sd.ecoembes.gateway;
 
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.net.Socket;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
 import es.deusto.sd.ecoembes.dto.ContainerStatusDTO;
 import es.deusto.sd.ecoembes.dto.SensorUpdateDTO;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.PrintWriter;
-import java.net.InetSocketAddress;
-import java.net.Socket;
-import java.nio.charset.StandardCharsets;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeParseException;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-
+@Component
 public class ContSocketServiceGateway implements ContainerServiceGateway {
 
-    private static final int CONNECT_TIMEOUT_MS = 3000;
-    private static final int READ_TIMEOUT_MS = 5000;
+	private static String DELIMITER = ";";
 
-    private final String host;
-    private final int port;
+	@Value("${gateway.container.contsocket.host}")
+	private String serverIP;
 
-    public ContSocketServiceGateway(String host, int port) {
-        this.host = host;
-        this.port = port;
-    }
+	@Value("${gateway.container.contsocket.port}")
+	private int serverPort;
 
-    @Override
-    public ContainerStatusDTO sendSensorUpdate(SensorUpdateDTO dto) {
-        LocalDateTime timestamp = dto.getTimestamp() != null ? dto.getTimestamp() : LocalDateTime.now();
-        String request = "SENSOR_UPDATE;" + dto.getContainerId() + ";" + dto.getCurrentLevel() + ";" + timestamp;
-        String[] parts = split(sendRequest(request));
-        ensureOk(parts);
-        if (parts.length < 4) {
-            throw new GatewayException(502, "Respuesta inválida de ContSocket");
-        }
-        return parseStatus(parts[1], parts[2], parts[3]);
-    }
+	@Override
+	public ContainerStatusDTO sendSensorUpdate(SensorUpdateDTO dto) {
+		String message = "SENSOR_UPDATE" + DELIMITER + dto.getContainerId() + DELIMITER + dto.getCurrentLevel()
+				+ DELIMITER + dto.getTimestamp();
 
-    @Override
-    public List<ContainerStatusDTO> getUsageHistory(String containerId, LocalDate startDate, LocalDate endDate) {
-        String request = "GET_USAGE;" + containerId + ";"
-                + (startDate != null ? startDate : "") + ";"
-                + (endDate != null ? endDate : "");
-        String[] parts = split(sendRequest(request));
-        if (isError(parts)) {
-            if (parts.length >= 3 && "404".equals(parts[1])) {
-                return List.of();
-            }
-            ensureOk(parts);
-        }
-        if (parts.length < 2) {
-            throw new GatewayException(502, "Respuesta inválida de ContSocket");
-        }
-        List<ContainerStatusDTO> result = new ArrayList<>();
-        for (int i = 2; i < parts.length; i++) {
-            if (parts[i].isBlank()) {
-                continue;
-            }
-            String[] reading = parts[i].split(",");
-            if (reading.length != 2) {
-                throw new GatewayException(502, "Lectura inválida de ContSocket");
-            }
-            result.add(parseStatus(containerId, reading[1], reading[0]));
-        }
-        return result;
-    }
+		String[] parts = sendMessage(message);
 
-    @Override
-    public Optional<ContainerStatusDTO> getLastLevel(String containerId) {
-        String[] parts = split(sendRequest("GET_LAST_LEVEL;" + containerId));
-        if (isError(parts)) {
-            if (parts.length >= 2 && "404".equals(parts[1])) {
-                return Optional.empty();
-            }
-            ensureOk(parts);
-        }
-        if (parts.length < 4) {
-            throw new GatewayException(502, "Respuesta inválida de ContSocket");
-        }
-        return Optional.of(parseStatus(parts[1], parts[2], parts[3]));
-    }
+		return new ContainerStatusDTO(parts[1], Double.parseDouble(parts[2]), LocalDateTime.parse(parts[3]));
+	}
 
-    private String sendRequest(String request) {
-        try (Socket socket = new Socket()) {
-            socket.connect(new InetSocketAddress(host, port), CONNECT_TIMEOUT_MS);
-            socket.setSoTimeout(READ_TIMEOUT_MS);
-            PrintWriter out = new PrintWriter(socket.getOutputStream(), true, StandardCharsets.UTF_8);
-            BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
-            out.println(request);
-            String response = in.readLine();
-            if (response == null) {
-                throw new GatewayException(502, "ContSocket cerró la conexión sin responder");
-            }
-            return response;
-        } catch (IOException e) {
-            throw new GatewayException(502, "ContSocket no disponible", e);
-        }
-    }
+	@Override
+	public List<ContainerStatusDTO> getUsageHistory(String containerId, LocalDate startDate, LocalDate endDate) {
+		String start = "";
+		String end = "";
 
-    private String[] split(String response) {
-        String[] parts = response.split(";", -1);
-        for (int i = 0; i < parts.length; i++) {
-            parts[i] = parts[i].trim();
-        }
-        return parts;
-    }
+		if (startDate != null) {
+			start = startDate.toString();
+		}
 
-    private boolean isError(String[] parts) {
-        return parts.length > 0 && "ERROR".equals(parts[0]);
-    }
+		if (endDate != null) {
+			end = endDate.toString();
+		}
 
-    private void ensureOk(String[] parts) {
-        if (isError(parts)) {
-            int status = 502;
-            if (parts.length >= 2) {
-                try {
-                    status = Integer.parseInt(parts[1]);
-                } catch (NumberFormatException ignored) {
-                    status = 502;
-                }
-            }
-            String message = parts.length >= 3 ? parts[2] : "Error en ContSocket";
-            throw new GatewayException(status, message);
-        }
-        if (parts.length == 0 || !"OK".equals(parts[0])) {
-            throw new GatewayException(502, "Respuesta inválida de ContSocket");
-        }
-    }
+		String message = "GET_USAGE" + DELIMITER + containerId + DELIMITER + start + DELIMITER + end;
 
-    private ContainerStatusDTO parseStatus(String containerId, String level, String timestamp) {
-        try {
-            return new ContainerStatusDTO(containerId, Double.parseDouble(level), LocalDateTime.parse(timestamp));
-        } catch (NumberFormatException | DateTimeParseException e) {
-            throw new GatewayException(502, "Respuesta inválida de ContSocket", e);
-        }
-    }
+		List<ContainerStatusDTO> history = new ArrayList<>();
+
+		try {
+			String[] parts = sendMessage(message);
+			int count = Integer.parseInt(parts[1]);
+
+			for (int i = 0; i < count; i++) {
+				String[] reading = parts[2 + i].split(",");
+				history.add(new ContainerStatusDTO(containerId, Double.parseDouble(reading[1]), LocalDateTime.parse(reading[0])));
+			}
+		} catch (GatewayException e) {
+			if (e.getStatus() != 404) {
+				throw e;
+			}
+		}
+
+		return history;
+	}
+
+	@Override
+	public ContainerStatusDTO getLastLevel(String containerId) {
+		String message = "GET_LAST_LEVEL" + DELIMITER + containerId;
+
+		try {
+			String[] parts = sendMessage(message);
+
+			return new ContainerStatusDTO(parts[1], Double.parseDouble(parts[2]), LocalDateTime.parse(parts[3]));
+		} catch (GatewayException e) {
+			if (e.getStatus() == 404) {
+				return null;
+			}
+
+			throw e;
+		}
+	}
+
+	private String[] sendMessage(String message) {
+		String response = null;
+
+		try (Socket socket = new Socket(serverIP, serverPort);
+				DataInputStream in = new DataInputStream(socket.getInputStream());
+				DataOutputStream out = new DataOutputStream(socket.getOutputStream())) {
+
+			out.writeUTF(message);
+			response = in.readUTF();
+		} catch (IOException e) {
+			throw new GatewayException(502, "ContSocket is not available");
+		}
+
+		String[] parts = response.split(DELIMITER, -1);
+
+		if (parts[0].equals("ERROR")) {
+			throw new GatewayException(Integer.parseInt(parts[1]), parts[2]);
+		}
+
+		return parts;
+	}
 }

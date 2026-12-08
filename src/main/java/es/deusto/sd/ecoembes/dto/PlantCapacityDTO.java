@@ -1,86 +1,72 @@
 package es.deusto.sd.ecoembes.dto;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 
-@Schema(description = "Capacidad disponible y utilizada de una planta de reciclaje")
 public class PlantCapacityDTO {
 
-    @Schema(description = "Identificador de la planta", example = "PLANT-01")
-    private String plantId;
+	private String plantId;
+	private String name;
+	private double totalCapacity;
+	private double usedCapacity;
+	private double availableCapacity;
+	private LocalDate date;
 
-    @Schema(description = "Nombre de la planta", example = "Planta Bizkaia PlasSB")
-    private String name;
+	public PlantCapacityDTO() { }
 
-    @Schema(description = "Capacidad máxima diaria (kg)", example = "50000.0")
-    private double totalCapacity;
+	public PlantCapacityDTO(String plantId, String name, double totalCapacity, double usedCapacity, double availableCapacity, LocalDate date) {
+		this.plantId = plantId;
+		this.name = name;
+		this.totalCapacity = totalCapacity;
+		this.usedCapacity = usedCapacity;
+		this.availableCapacity = availableCapacity;
+		this.date = date;
+	}
 
-    @Schema(description = "Capacidad ya ocupada (kg)", example = "32000.0")
-    private double usedCapacity;
+	public String getPlantId() {
+		return plantId;
+	}
 
-    @Schema(description = "Capacidad libre disponible (kg)", example = "18000.0")
-    private double availableCapacity;
+	public void setPlantId(String plantId) {
+		this.plantId = plantId;
+	}
 
-    @Schema(description = "Fecha de referencia consultada")
-    private LocalDate date;
+	public String getName() {
+		return name;
+	}
 
-    public PlantCapacityDTO() {
-    }
+	public void setName(String name) {
+		this.name = name;
+	}
 
-    public PlantCapacityDTO(String plantId, String name, double totalCapacity, double usedCapacity, double availableCapacity, LocalDate date) {
-        this.plantId = plantId;
-        this.name = name;
-        this.totalCapacity = totalCapacity;
-        this.usedCapacity = usedCapacity;
-        this.availableCapacity = availableCapacity;
-        this.date = date;
-    }
+	public double getTotalCapacity() {
+		return totalCapacity;
+	}
 
-    public String getPlantId() {
-        return plantId;
-    }
+	public void setTotalCapacity(double totalCapacity) {
+		this.totalCapacity = totalCapacity;
+	}
 
-    public void setPlantId(String plantId) {
-        this.plantId = plantId;
-    }
+	public double getUsedCapacity() {
+		return usedCapacity;
+	}
 
-    public String getName() {
-        return name;
-    }
+	public void setUsedCapacity(double usedCapacity) {
+		this.usedCapacity = usedCapacity;
+	}
 
-    public void setName(String name) {
-        this.name = name;
-    }
+	public double getAvailableCapacity() {
+		return availableCapacity;
+	}
 
-    public double getTotalCapacity() {
-        return totalCapacity;
-    }
+	public void setAvailableCapacity(double availableCapacity) {
+		this.availableCapacity = availableCapacity;
+	}
 
-    public void setTotalCapacity(double totalCapacity) {
-        this.totalCapacity = totalCapacity;
-    }
+	public LocalDate getDate() {
+		return date;
+	}
 
-    public double getUsedCapacity() {
-        return usedCapacity;
-    }
-
-    public void setUsedCapacity(double usedCapacity) {
-        this.usedCapacity = usedCapacity;
-    }
-
-    public double getAvailableCapacity() {
-        return availableCapacity;
-    }
-
-    public void setAvailableCapacity(double availableCapacity) {
-        this.availableCapacity = availableCapacity;
-    }
-
-    public LocalDate getDate() {
-        return date;
-    }
-
-    public void setDate(LocalDate date) {
-        this.date = date;
-    }
+	public void setDate(LocalDate date) {
+		this.date = date;
+	}
 }

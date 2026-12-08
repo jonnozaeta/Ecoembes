@@ -2,48 +2,39 @@ package es.deusto.sd.ecoembes.gateway;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestTemplate;
 
 @Component
 public class ServiceGatewayFactory {
 
-    private final RestTemplate restTemplate;
-    private final String plantGatewayType;
-    private final String plasSBBaseUrl;
-    private final String containerGatewayType;
-    private final String contSocketHost;
-    private final int contSocketPort;
+	@Value("${gateway.plant.type}")
+	private String plantGatewayType;
 
-    public ServiceGatewayFactory(
-            RestTemplate restTemplate,
-            @Value("${gateway.plant.type}") String plantGatewayType,
-            @Value("${gateway.plant.plassb.url}") String plasSBBaseUrl,
-            @Value("${gateway.container.type}") String containerGatewayType,
-            @Value("${gateway.container.contsocket.host}") String contSocketHost,
-            @Value("${gateway.container.contsocket.port}") int contSocketPort) {
-        this.restTemplate = restTemplate;
-        this.plantGatewayType = plantGatewayType;
-        this.plasSBBaseUrl = plasSBBaseUrl;
-        this.containerGatewayType = containerGatewayType;
-        this.contSocketHost = contSocketHost;
-        this.contSocketPort = contSocketPort;
-    }
+	@Value("${gateway.container.type}")
+	private String containerGatewayType;
 
-    public PlantServiceGateway createPlantGateway() {
-        switch (plantGatewayType.toUpperCase()) {
-            case "PLASSB":
-                return new PlasSBServiceGateway(restTemplate, plasSBBaseUrl);
-            default:
-                throw new IllegalArgumentException("Tipo de gateway de plantas no soportado: " + plantGatewayType);
-        }
-    }
+	private final PlasSBServiceGateway plasSBGateway;
+	private final ContSocketServiceGateway contSocketGateway;
 
-    public ContainerServiceGateway createContainerGateway() {
-        switch (containerGatewayType.toUpperCase()) {
-            case "CONTSOCKET":
-                return new ContSocketServiceGateway(contSocketHost, contSocketPort);
-            default:
-                throw new IllegalArgumentException("Tipo de gateway de contenedores no soportado: " + containerGatewayType);
-        }
-    }
+	public ServiceGatewayFactory(PlasSBServiceGateway plasSBGateway, ContSocketServiceGateway contSocketGateway) {
+		this.plasSBGateway = plasSBGateway;
+		this.contSocketGateway = contSocketGateway;
+	}
+
+	public PlantServiceGateway createPlantGateway() {
+		switch (plantGatewayType) {
+		case "PLASSB":
+			return plasSBGateway;
+		default:
+			throw new IllegalArgumentException("Unknown plant gateway type: " + plantGatewayType);
+		}
+	}
+
+	public ContainerServiceGateway createContainerGateway() {
+		switch (containerGatewayType) {
+		case "CONTSOCKET":
+			return contSocketGateway;
+		default:
+			throw new IllegalArgumentException("Unknown container gateway type: " + containerGatewayType);
+		}
+	}
 }

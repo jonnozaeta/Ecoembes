@@ -1,6 +1,16 @@
 package es.deusto.sd.ecoembes.facade;
 
-import es.deusto.sd.ecoembes.dto.*;
+import java.time.LocalDate;
+import java.util.Map;
+
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import es.deusto.sd.ecoembes.dto.ContainerDTO;
+import es.deusto.sd.ecoembes.dto.CreateContainerDTO;
+import es.deusto.sd.ecoembes.dto.SensorUpdateDTO;
 import es.deusto.sd.ecoembes.gateway.GatewayException;
 import es.deusto.sd.ecoembes.service.AuthService;
 import es.deusto.sd.ecoembes.service.ContainerService;
@@ -9,136 +19,183 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
-import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-
-import java.time.LocalDate;
-import java.util.List;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/containers")
-@Tag(name = "Contenedores (Facade)", description = "Controlador Facade para la gestión de contenedores y sensores")
+@Tag(name = "Container Controller", description = "REST API for managing containers and sensors")
 public class ContainerController {
 
-    private final ContainerService containerService;
-    private final AuthService authService;
+	private final ContainerService containerService;
+	private final AuthService authService;
 
-    public ContainerController(ContainerService containerService, AuthService authService) {
-        this.containerService = containerService;
-        this.authService = authService;
-    }
+	public ContainerController(ContainerService containerService, AuthService authService) {
+		this.containerService = containerService;
+		this.authService = authService;
+	}
 
-    @PostMapping
-    @Operation(summary = "createContainer", description = "Crea y da de alta un nuevo contenedor")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "201", description = "Contenedor creado satisfactoriamente"),
-            @ApiResponse(responseCode = "400", description = "Datos de entrada incorrectos o faltantes"),
-            @ApiResponse(responseCode = "401", description = "Token no válido o no autorizado"),
-            @ApiResponse(responseCode = "409", description = "El contenedor ya existe con ese ID")
-    })
-    public ResponseEntity<ContainerDTO> createContainer(
-            @Parameter(description = "Token de autenticación", required = true)
-            @RequestParam("token") String token,
-            @Valid @RequestBody CreateContainerDTO createDTO) {
+	@Operation(summary = "createContainer", description = "Create a new container")
+	@ApiResponses(value = {
+		@ApiResponse(responseCode = "201", description = "Container created"),
+		@ApiResponse(responseCode = "400", description = "Invalid input data"),
+		@ApiResponse(responseCode = "401", description = "Invalid token"),
+		@ApiResponse(responseCode = "409", description = "The container already exists")
+	})
+	@PostMapping
+	public ResponseEntity<?> createContainer(
+			@Parameter(description = "Authorization token", required = true)
+			@RequestParam("token") String token,
+			@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Container to create", required = true)
+			@RequestBody(required = false) CreateContainerDTO dto) {
 
-        if (!authService.validateToken(token)) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
+		if (!authService.validateToken(token)) {
+			return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
+		}
 
-        Optional<ContainerDTO> created = containerService.createContainer(createDTO);
-        return created.map(dto -> ResponseEntity.status(HttpStatus.CREATED).body(dto))
-                .orElseGet(() -> ResponseEntity.status(HttpStatus.CONFLICT).build());
-    }
+		String validationError = getCreateValidationError(dto);
 
-    @PostMapping("/sensor")
-    @Operation(summary = "sensorUpdate", description = "Recibe la telemetría periódica de llenado de un sensor")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Lectura del sensor registrada correctamente"),
-            @ApiResponse(responseCode = "400", description = "Lectura no válida"),
-            @ApiResponse(responseCode = "404", description = "Contenedor no encontrado"),
-            @ApiResponse(responseCode = "502", description = "Servicio externo ContSocket no disponible")
-    })
-    public ResponseEntity<ContainerStatusDTO> sensorUpdate(@Valid @RequestBody SensorUpdateDTO sensorDTO) {
-        try {
-            Optional<ContainerStatusDTO> status = containerService.processSensorUpdate(sensorDTO);
-            return status.map(ResponseEntity::ok)
-                    .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).build());
-        } catch (GatewayException e) {
-            return ResponseEntity.status(mapStatus(e)).build();
-        }
-    }
+		if (validationError != null) {
+			return ResponseEntity.badRequest().body(Map.of("error", validationError));
+		}
 
-    @GetMapping("/{containerId}/usage")
-    @Operation(summary = "getContainerUsage", description = "Obtiene el histórico de uso/llenado de un contenedor específico en un rango de fechas")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Histórico devuelto correctamente"),
-            @ApiResponse(responseCode = "400", description = "Rango de fechas erróneo"),
-            @ApiResponse(responseCode = "401", description = "Token no válido"),
-            @ApiResponse(responseCode = "404", description = "Contenedor no encontrado"),
-            @ApiResponse(responseCode = "502", description = "Servicio externo ContSocket no disponible")
-    })
-    public ResponseEntity<List<ContainerStatusDTO>> getContainerUsage(
-            @Parameter(description = "ID del contenedor", required = true)
-            @PathVariable("containerId") String containerId,
-            @Parameter(description = "Token de autenticación", required = true)
-            @RequestParam("token") String token,
-            @Parameter(description = "Fecha de inicio (YYYY-MM-DD)", required = false)
-            @RequestParam(value = "startDate", required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
-            @Parameter(description = "Fecha de fin (YYYY-MM-DD)", required = false)
-            @RequestParam(value = "endDate", required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+		if (containerService.containerExists(dto.getContainerId())) {
+			return new ResponseEntity<>(HttpStatus.CONFLICT);
+		}
 
-        if (!authService.validateToken(token)) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
+		ContainerDTO container = containerService.createContainer(dto);
 
-        if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
-        }
+		return new ResponseEntity<>(container, HttpStatus.CREATED);
+	}
 
-        try {
-            Optional<List<ContainerStatusDTO>> usage = containerService.getUsageHistory(containerId, startDate, endDate);
-            return usage.map(ResponseEntity::ok)
-                    .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).build());
-        } catch (GatewayException e) {
-            return ResponseEntity.status(mapStatus(e)).build();
-        }
-    }
+	@Operation(summary = "sensorUpdate", description = "Receive the fill level reading of a container sensor")
+	@ApiResponses(value = {
+		@ApiResponse(responseCode = "200", description = "Reading registered"),
+		@ApiResponse(responseCode = "400", description = "Invalid reading"),
+		@ApiResponse(responseCode = "404", description = "Container not found"),
+		@ApiResponse(responseCode = "502", description = "ContSocket is not available")
+	})
+	@PostMapping("/sensor")
+	public ResponseEntity<?> sensorUpdate(
+			@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Sensor reading", required = true)
+			@RequestBody(required = false) SensorUpdateDTO dto) {
 
-    @GetMapping
-    @Operation(summary = "getZoneStatus", description = "Consulta el estado y porcentaje de llenado de los contenedores por zona/código postal")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Estado de zona devuelto"),
-            @ApiResponse(responseCode = "400", description = "Parámetros incorrectos"),
-            @ApiResponse(responseCode = "401", description = "Token no válido")
-    })
-    public ResponseEntity<List<ContainerZoneStatusDTO>> getZoneStatus(
-            @Parameter(description = "Token de autenticación", required = true)
-            @RequestParam("token") String token,
-            @Parameter(description = "Código postal", required = true)
-            @RequestParam("postalCode") String postalCode,
-            @Parameter(description = "Fecha de consulta (opcional)")
-            @RequestParam(value = "date", required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+		String validationError = getSensorValidationError(dto);
 
-        if (!authService.validateToken(token)) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
+		if (validationError != null) {
+			return ResponseEntity.badRequest().body(Map.of("error", validationError));
+		}
 
-        if (postalCode == null || postalCode.isBlank()) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
-        }
+		if (!containerService.containerExists(dto.getContainerId())) {
+			return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+		}
 
-        List<ContainerZoneStatusDTO> list = containerService.getZoneStatus(postalCode, date);
-        return ResponseEntity.ok(list);
-    }
+		try {
+			return new ResponseEntity<>(containerService.sensorUpdate(dto), HttpStatus.OK);
+		} catch (GatewayException e) {
+			return ResponseEntity.status(e.getStatus()).build();
+		}
+	}
 
-    private HttpStatus mapStatus(GatewayException e) {
-        return e.getStatus() == 400 ? HttpStatus.BAD_REQUEST : HttpStatus.BAD_GATEWAY;
-    }
+	@Operation(summary = "getContainerUsage", description = "Get the usage history of a container in a date range")
+	@ApiResponses(value = {
+		@ApiResponse(responseCode = "200", description = "Usage history"),
+		@ApiResponse(responseCode = "400", description = "Invalid date range"),
+		@ApiResponse(responseCode = "401", description = "Invalid token"),
+		@ApiResponse(responseCode = "404", description = "Container not found"),
+		@ApiResponse(responseCode = "502", description = "ContSocket is not available")
+	})
+	@GetMapping("/{containerId}/usage")
+	public ResponseEntity<?> getContainerUsage(
+			@Parameter(description = "ID of the container", required = true)
+			@PathVariable("containerId") String containerId,
+			@Parameter(description = "Authorization token", required = true)
+			@RequestParam("token") String token,
+			@Parameter(description = "Start date (yyyy-MM-dd)", required = false)
+			@RequestParam(value = "startDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+			@Parameter(description = "End date (yyyy-MM-dd)", required = false)
+			@RequestParam(value = "endDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+
+		if (!authService.validateToken(token)) {
+			return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
+		}
+
+		if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
+			return ResponseEntity.badRequest().body(Map.of("error", "Start date must not be after end date."));
+		}
+
+		if (!containerService.containerExists(containerId)) {
+			return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+		}
+
+		try {
+			return new ResponseEntity<>(containerService.getContainerUsage(containerId, startDate, endDate), HttpStatus.OK);
+		} catch (GatewayException e) {
+			return ResponseEntity.status(e.getStatus()).build();
+		}
+	}
+
+	@Operation(summary = "getZoneStatus", description = "Get the status of the containers of a postal code")
+	@ApiResponses(value = {
+		@ApiResponse(responseCode = "200", description = "Status of the zone"),
+		@ApiResponse(responseCode = "400", description = "Invalid parameters"),
+		@ApiResponse(responseCode = "401", description = "Invalid token")
+	})
+	@GetMapping
+	public ResponseEntity<?> getZoneStatus(
+			@Parameter(description = "Authorization token", required = true)
+			@RequestParam("token") String token,
+			@Parameter(description = "Postal code", required = true)
+			@RequestParam("postalCode") String postalCode,
+			@Parameter(description = "Date (yyyy-MM-dd)", required = false)
+			@RequestParam(value = "date", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+
+		if (!authService.validateToken(token)) {
+			return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
+		}
+
+		if (postalCode.isBlank()) {
+			return ResponseEntity.badRequest().body(Map.of("error", "Postal code must not be blank."));
+		}
+
+		return new ResponseEntity<>(containerService.getZoneStatus(postalCode), HttpStatus.OK);
+	}
+
+	private String getCreateValidationError(CreateContainerDTO dto) {
+		if (dto == null) {
+			return "Request body is required.";
+		}
+
+		if (dto.getContainerId() == null || dto.getContainerId().isBlank()) {
+			return "Container id must not be blank.";
+		}
+
+		if (dto.getPostalCode() == null || dto.getPostalCode().isBlank()) {
+			return "Postal code must not be blank.";
+		}
+
+		if (dto.getType() == null) {
+			return "Container type is required.";
+		}
+
+		if (!Double.isFinite(dto.getCapacity()) || dto.getCapacity() <= 0) {
+			return "Capacity must be greater than zero.";
+		}
+
+		return null;
+	}
+
+	private String getSensorValidationError(SensorUpdateDTO dto) {
+		if (dto == null) {
+			return "Request body is required.";
+		}
+
+		if (dto.getContainerId() == null || dto.getContainerId().isBlank()) {
+			return "Container id must not be blank.";
+		}
+
+		if (dto.getCurrentLevel() == null || dto.getCurrentLevel() < 0 || dto.getCurrentLevel() > 100) {
+			return "Level must be a number between 0 and 100.";
+		}
+
+		return null;
+	}
 }

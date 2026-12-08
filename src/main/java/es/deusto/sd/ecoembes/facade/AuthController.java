@@ -1,5 +1,12 @@
 package es.deusto.sd.ecoembes.facade;
 
+import java.util.Map;
+import java.util.Optional;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
 import es.deusto.sd.ecoembes.dto.AuthTokenDTO;
 import es.deusto.sd.ecoembes.dto.CredentialsDTO;
 import es.deusto.sd.ecoembes.service.AuthService;
@@ -8,53 +15,55 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/auth")
-@Tag(name = "Autenticación (Facade)", description = "Controlador Facade para login y logout de usuarios")
+@Tag(name = "Auth Controller", description = "Login and logout operations")
 public class AuthController {
 
-    private final AuthService authService;
+	private final AuthService authService;
 
-    public AuthController(AuthService authService) {
-        this.authService = authService;
-    }
+	public AuthController(AuthService authService) {
+		this.authService = authService;
+	}
 
-    @PostMapping("/login")
-    @Operation(summary = "login", description = "Autentica al usuario en el sistema y genera un token de sesión")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Autenticación correcta, token devuelto"),
-            @ApiResponse(responseCode = "401", description = "Credenciales incorrectas")
-    })
-    public ResponseEntity<AuthTokenDTO> login(@Valid @RequestBody CredentialsDTO credentials) {
-        Optional<AuthTokenDTO> token = authService.authenticate(credentials);
-        return token.map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
-    }
+	@Operation(summary = "login", description = "Login with email and password. Returns a token")
+	@ApiResponses(value = {
+		@ApiResponse(responseCode = "200", description = "Login successful, token returned"),
+		@ApiResponse(responseCode = "401", description = "Invalid credentials")
+	})
+	@PostMapping("/login")
+	public ResponseEntity<?> login(
+			@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "User credentials", required = true)
+			@RequestBody(required = false) CredentialsDTO credentials) {
 
-    @PostMapping("/logout")
-    @Operation(summary = "logout", description = "Cierra la sesión invalidando el token activo")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "204", description = "Sesión cerrada correctamente"),
-            @ApiResponse(responseCode = "401", description = "Token no válido o sesión ya cerrada")
-    })
-    public ResponseEntity<Void> logout(
-            @Parameter(description = "Token de autenticación", required = true)
-            @RequestParam("token") String token) {
+		if (credentials == null || credentials.getEmail() == null || credentials.getPassword() == null) {
+			return ResponseEntity.badRequest().body(Map.of("error", "Email and password are required."));
+		}
 
-        if (token == null || !authService.validateToken(token)) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
-        boolean success = authService.logout(token);
-        if (success) {
-            return ResponseEntity.noContent().build();
-        }
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-    }
+		Optional<AuthTokenDTO> token = authService.login(credentials);
+
+		if (token.isPresent()) {
+			return new ResponseEntity<>(token.get(), HttpStatus.OK);
+		} else {
+			return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
+		}
+	}
+
+	@Operation(summary = "logout", description = "Logout by invalidating the token")
+	@ApiResponses(value = {
+		@ApiResponse(responseCode = "204", description = "Logout successful"),
+		@ApiResponse(responseCode = "401", description = "Invalid token")
+	})
+	@PostMapping("/logout")
+	public ResponseEntity<Void> logout(
+			@Parameter(description = "Authorization token", required = true)
+			@RequestParam("token") String token) {
+
+		if (authService.logout(token)) {
+			return new ResponseEntity<>(HttpStatus.NO_CONTENT);
+		} else {
+			return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
+		}
+	}
 }

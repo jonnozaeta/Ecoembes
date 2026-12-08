@@ -11,74 +11,71 @@ import java.time.LocalDateTime;
 @Table(name = "containers")
 public class Container {
 
-    @Id
-    private String id;
-    private String postalCode;
+	@Id
+	private String id;
+	private String postalCode;
+	@Enumerated(EnumType.STRING)
+	private ContainerType type;
+	private double capacity;
+	private double currentLevel;
+	private LocalDateTime lastUpdated;
 
-    @Enumerated(EnumType.STRING)
-    private ContainerType type;
+	public Container() { }
 
-    private double capacity; 
-    private double currentLevel; 
-    private LocalDateTime lastUpdated;
+	public Container(String id, String postalCode, ContainerType type, double capacity, double currentLevel, LocalDateTime lastUpdated) {
+		this.id = id;
+		this.postalCode = postalCode;
+		this.type = type;
+		this.capacity = capacity;
+		this.currentLevel = currentLevel;
+		this.lastUpdated = lastUpdated;
+	}
 
-    public Container() {
-    }
+	public String getId() {
+		return id;
+	}
 
-    public Container(String id, String postalCode, ContainerType type, double capacity, double currentLevel, LocalDateTime lastUpdated) {
-        this.id = id;
-        this.postalCode = postalCode;
-        this.type = type;
-        this.capacity = capacity;
-        this.currentLevel = currentLevel;
-        this.lastUpdated = lastUpdated;
-    }
+	public void setId(String id) {
+		this.id = id;
+	}
 
-    public String getId() {
-        return id;
-    }
+	public String getPostalCode() {
+		return postalCode;
+	}
 
-    public void setId(String id) {
-        this.id = id;
-    }
+	public void setPostalCode(String postalCode) {
+		this.postalCode = postalCode;
+	}
 
-    public String getPostalCode() {
-        return postalCode;
-    }
+	public ContainerType getType() {
+		return type;
+	}
 
-    public void setPostalCode(String postalCode) {
-        this.postalCode = postalCode;
-    }
+	public void setType(ContainerType type) {
+		this.type = type;
+	}
 
-    public ContainerType getType() {
-        return type;
-    }
+	public double getCapacity() {
+		return capacity;
+	}
 
-    public void setType(ContainerType type) {
-        this.type = type;
-    }
+	public void setCapacity(double capacity) {
+		this.capacity = capacity;
+	}
 
-    public double getCapacity() {
-        return capacity;
-    }
+	public double getCurrentLevel() {
+		return currentLevel;
+	}
 
-    public void setCapacity(double capacity) {
-        this.capacity = capacity;
-    }
+	public void setCurrentLevel(double currentLevel) {
+		this.currentLevel = currentLevel;
+	}
 
-    public double getCurrentLevel() {
-        return currentLevel;
-    }
+	public LocalDateTime getLastUpdated() {
+		return lastUpdated;
+	}
 
-    public void setCurrentLevel(double currentLevel) {
-        this.currentLevel = currentLevel;
-    }
-
-    public LocalDateTime getLastUpdated() {
-        return lastUpdated;
-    }
-
-    public void setLastUpdated(LocalDateTime lastUpdated) {
-        this.lastUpdated = lastUpdated;
-    }
+	public void setLastUpdated(LocalDateTime lastUpdated) {
+		this.lastUpdated = lastUpdated;
+	}
 }

@@ -2,19 +2,16 @@ package es.deusto.sd.ecoembes.gateway;
 
 public class GatewayException extends RuntimeException {
 
-    private final int status;
+	private static final long serialVersionUID = 1L;
 
-    public GatewayException(int status, String message) {
-        super(message);
-        this.status = status;
-    }
+	private int status;
 
-    public GatewayException(int status, String message, Throwable cause) {
-        super(message, cause);
-        this.status = status;
-    }
+	public GatewayException(int status, String message) {
+		super(message);
+		this.status = status;
+	}
 
-    public int getStatus() {
-        return status;
-    }
+	public int getStatus() {
+		return status;
+	}
 }

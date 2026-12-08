@@ -1,91 +1,91 @@
 package es.deusto.sd.ecoembes.entity;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(
-    name = "allocations"
-)
+@Table(name = "allocations")
 public class Allocation {
 
-    @Id
-    private String id;
-    private String plantId;
-    private String containerId;
-    private double wasteAmountKg;
+	@Id
+	private String id;
+	private String plantId;
+	private String containerId;
+	private double wasteAmountKg;
+	@Enumerated(EnumType.STRING)
+	private ContainerType wasteType;
+	private LocalDateTime allocationDate;
+	private String status;
 
-    @Enumerated(EnumType.STRING)
-    private ContainerType wasteType;
-    private LocalDateTime allocationDate;
-    private String status;
+	public Allocation() { }
 
-    public Allocation() {
-    }
+	public Allocation(String id, String plantId, String containerId, double wasteAmountKg, ContainerType wasteType, LocalDateTime allocationDate, String status) {
+		this.id = id;
+		this.plantId = plantId;
+		this.containerId = containerId;
+		this.wasteAmountKg = wasteAmountKg;
+		this.wasteType = wasteType;
+		this.allocationDate = allocationDate;
+		this.status = status;
+	}
 
-    public Allocation(String id, String plantId, String containerId, double wasteAmountKg, ContainerType wasteType, LocalDateTime allocationDate, String status) {
-        this.id = id;
-        this.plantId = plantId;
-        this.containerId = containerId;
-        this.wasteAmountKg = wasteAmountKg;
-        this.wasteType = wasteType;
-        this.allocationDate = allocationDate;
-        this.status = status;
-    }
+	public String getId() {
+		return id;
+	}
 
-    public String getId() {
-        return id;
-    }
+	public void setId(String id) {
+		this.id = id;
+	}
 
-    public void setId(String id) {
-        this.id = id;
-    }
+	public String getPlantId() {
+		return plantId;
+	}
 
-    public String getPlantId() {
-        return plantId;
-    }
+	public void setPlantId(String plantId) {
+		this.plantId = plantId;
+	}
 
-    public void setPlantId(String plantId) {
-        this.plantId = plantId;
-    }
+	public String getContainerId() {
+		return containerId;
+	}
 
-    public String getContainerId() {
-        return containerId;
-    }
+	public void setContainerId(String containerId) {
+		this.containerId = containerId;
+	}
 
-    public void setContainerId(String containerId) {
-        this.containerId = containerId;
-    }
+	public double getWasteAmountKg() {
+		return wasteAmountKg;
+	}
 
-    public double getWasteAmountKg() {
-        return wasteAmountKg;
-    }
+	public void setWasteAmountKg(double wasteAmountKg) {
+		this.wasteAmountKg = wasteAmountKg;
+	}
 
-    public void setWasteAmountKg(double wasteAmountKg) {
-        this.wasteAmountKg = wasteAmountKg;
-    }
+	public ContainerType getWasteType() {
+		return wasteType;
+	}
 
-    public ContainerType getWasteType() {
-        return wasteType;
-    }
+	public void setWasteType(ContainerType wasteType) {
+		this.wasteType = wasteType;
+	}
 
-    public void setWasteType(ContainerType wasteType) {
-        this.wasteType = wasteType;
-    }
+	public LocalDateTime getAllocationDate() {
+		return allocationDate;
+	}
 
-    public LocalDateTime getAllocationDate() {
-        return allocationDate;
-    }
+	public void setAllocationDate(LocalDateTime allocationDate) {
+		this.allocationDate = allocationDate;
+	}
 
-    public void setAllocationDate(LocalDateTime allocationDate) {
-        this.allocationDate = allocationDate;
-    }
+	public String getStatus() {
+		return status;
+	}
 
-    public String getStatus() {
-        return status;
-    }
-
-    public void setStatus(String status) {
-        this.status = status;
-    }
+	public void setStatus(String status) {
+		this.status = status;
+	}
 }

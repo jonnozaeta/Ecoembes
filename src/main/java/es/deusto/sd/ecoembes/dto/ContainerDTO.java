@@ -1,87 +1,73 @@
 package es.deusto.sd.ecoembes.dto;
 
 import es.deusto.sd.ecoembes.entity.ContainerType;
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 
-@Schema(description = "Información completa de un contenedor")
 public class ContainerDTO {
 
-    @Schema(description = "Identificador del contenedor", example = "CONT-48001-01")
-    private String id;
+	private String id;
+	private String postalCode;
+	private ContainerType type;
+	private double capacity;
+	private double currentLevel;
+	private LocalDateTime lastUpdated;
 
-    @Schema(description = "Código postal de la zona", example = "48001")
-    private String postalCode;
+	public ContainerDTO() { }
 
-    @Schema(description = "Tipo de contenedor", example = "YELLOW_PLASTIC")
-    private ContainerType type;
+	public ContainerDTO(String id, String postalCode, ContainerType type, double capacity, double currentLevel, LocalDateTime lastUpdated) {
+		this.id = id;
+		this.postalCode = postalCode;
+		this.type = type;
+		this.capacity = capacity;
+		this.currentLevel = currentLevel;
+		this.lastUpdated = lastUpdated;
+	}
 
-    @Schema(description = "Capacidad total", example = "3000.0")
-    private double capacity;
+	public String getId() {
+		return id;
+	}
 
-    @Schema(description = "Nivel de llenado actual (porcentaje 0-100)", example = "45.5")
-    private double currentLevel;
+	public void setId(String id) {
+		this.id = id;
+	}
 
-    @Schema(description = "Fecha y hora de última actualización")
-    private LocalDateTime lastUpdated;
+	public String getPostalCode() {
+		return postalCode;
+	}
 
-    public ContainerDTO() {
-    }
+	public void setPostalCode(String postalCode) {
+		this.postalCode = postalCode;
+	}
 
-    public ContainerDTO(String id, String postalCode, ContainerType type, double capacity, double currentLevel, LocalDateTime lastUpdated) {
-        this.id = id;
-        this.postalCode = postalCode;
-        this.type = type;
-        this.capacity = capacity;
-        this.currentLevel = currentLevel;
-        this.lastUpdated = lastUpdated;
-    }
+	public ContainerType getType() {
+		return type;
+	}
 
-    public String getId() {
-        return id;
-    }
+	public void setType(ContainerType type) {
+		this.type = type;
+	}
 
-    public void setId(String id) {
-        this.id = id;
-    }
+	public double getCapacity() {
+		return capacity;
+	}
 
-    public String getPostalCode() {
-        return postalCode;
-    }
+	public void setCapacity(double capacity) {
+		this.capacity = capacity;
+	}
 
-    public void setPostalCode(String postalCode) {
-        this.postalCode = postalCode;
-    }
+	public double getCurrentLevel() {
+		return currentLevel;
+	}
 
-    public ContainerType getType() {
-        return type;
-    }
+	public void setCurrentLevel(double currentLevel) {
+		this.currentLevel = currentLevel;
+	}
 
-    public void setType(ContainerType type) {
-        this.type = type;
-    }
+	public LocalDateTime getLastUpdated() {
+		return lastUpdated;
+	}
 
-    public double getCapacity() {
-        return capacity;
-    }
-
-    public void setCapacity(double capacity) {
-        this.capacity = capacity;
-    }
-
-    public double getCurrentLevel() {
-        return currentLevel;
-    }
-
-    public void setCurrentLevel(double currentLevel) {
-        this.currentLevel = currentLevel;
-    }
-
-    public LocalDateTime getLastUpdated() {
-        return lastUpdated;
-    }
-
-    public void setLastUpdated(LocalDateTime lastUpdated) {
-        this.lastUpdated = lastUpdated;
-    }
+	public void setLastUpdated(LocalDateTime lastUpdated) {
+		this.lastUpdated = lastUpdated;
+	}
 }

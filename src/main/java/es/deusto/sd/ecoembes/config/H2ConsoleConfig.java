@@ -8,11 +8,11 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class H2ConsoleConfig {
 
-    @Bean
-    public ServletRegistrationBean<JakartaWebServlet> h2servletRegistration() {
-        ServletRegistrationBean<JakartaWebServlet> registration = 
-            new ServletRegistrationBean<>(new JakartaWebServlet());
-        registration.addUrlMappings("/h2-console/*");
-        return registration;
-    }
+	@Bean
+	public ServletRegistrationBean<JakartaWebServlet> h2servletRegistration() {
+		ServletRegistrationBean<JakartaWebServlet> registration = 
+			new ServletRegistrationBean<>(new JakartaWebServlet());
+		registration.addUrlMappings("/h2-console/*");
+		return registration;
+	}
 }

@@ -8,6 +8,6 @@ import java.util.List;
 
 @Repository
 public interface AllocationDAO extends JpaRepository<Allocation, String> {
-    List<Allocation> findByPlantId(String plantId);
-    List<Allocation> findByContainerId(String containerId);
+	List<Allocation> findByPlantId(String plantId);
+	List<Allocation> findByContainerId(String containerId);
 }
